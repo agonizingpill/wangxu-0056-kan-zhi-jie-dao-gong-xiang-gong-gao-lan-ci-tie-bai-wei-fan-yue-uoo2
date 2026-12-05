@@ -4,6 +4,7 @@ from psycopg.types.json import Jsonb
 from core.access import allow
 from core.db import transaction
 from core.errors import DomainError
+from domain.borrowed_trials import guard_job_read
 
 router = APIRouter(tags=["Worker"])
 JOB_FIELDS = "id, kind, status, result, error, created_at, completed_at"
@@ -24,4 +25,8 @@ def detail(job_id: int, _user=Depends(allow())):
         ).fetchone()
     if row is None:
         raise DomainError(404, "Job not found")
+    # Re-check neighbor grants: a withdrawn grant hides the borrowed estimate
+    # even when the caller already holds the original job id.
+    with transaction() as conn:
+        guard_job_read(conn, row)
     return row

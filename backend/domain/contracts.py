@@ -1,10 +1,13 @@
 """Typed public-board permit, display-plan and counter-return evidence."""
+
 from enum import StrEnum
 from typing import Annotated
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-Code = Annotated[str, Field(min_length=2, max_length=55, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]+$")]
+Code = Annotated[
+    str, Field(min_length=2, max_length=55, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]+$")
+]
 
 
 class Category(StrEnum):
@@ -83,3 +86,17 @@ class HistoryInput(CounterInput):
     slot: Code
     category: Category
     rainy: bool
+    evaluation_holdout: bool = False
+
+
+class GrantInput(Input):
+    holder_board: Code
+    donor_board: Code
+    valid_from: AwareDatetime
+    valid_until: AwareDatetime
+
+    @model_validator(mode="after")
+    def bounds(self):
+        if self.valid_until <= self.valid_from:
+            raise ValueError("Neighbor grant window must be ordered")
+        return self
